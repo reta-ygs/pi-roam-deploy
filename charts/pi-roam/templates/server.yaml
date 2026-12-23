@@ -68,6 +68,7 @@ spec:
         - name: prepare-directories
           {{- include "pi-roam.image" $ | nindent 10 }}
           securityContext: {{- include "pi-roam.restricted" $ | nindent 12 }}
+          resources: {{ toJson $.Values.initResources }}
           command: [mkdir, -p, -m, "0700"]
           args:
             - /layout/plugins
@@ -85,6 +86,7 @@ spec:
         {{- range $i, $plugin := . }}
         - name: plugin-{{ $i }}
           image: {{ $plugin.image | quote }}
+          resources: {{ toJson $.Values.initResources }}
           securityContext: {{- include "pi-roam.restricted" $ | nindent 12 }}
           volumeMounts:
             - name: plugin-{{ $i }}

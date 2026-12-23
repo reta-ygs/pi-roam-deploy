@@ -81,7 +81,16 @@ The overlay does not hide sibling configuration, persistent data or the shared
 `~/.config/pi/plugins` directory. Returning to `plugins: []` reveals the old
 entries again, including any broken links.
 
+`initResources` sets the Kubernetes resource requests and limits on both the
+directory setup container and every plugin installer, separately from Roam.
+
 ```yaml
+initResources:
+  requests:
+    cpu: 20m
+    memory: 32Mi
+  limits:
+    memory: 128Mi
 plugins:
   - name: example.notes
     image: registry.example/plugins/notes@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb

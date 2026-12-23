@@ -76,6 +76,7 @@ def migration():
                      {"name": "SAMPLE", "valueFrom": {"secretKeyRef": {"name": "sample", "key": "value"}}}],
         "image": {"repository": "registry.example/roam", "tag": "ignored", "digest": digest},
         "resources": {"requests": {"cpu": "100m"}}, "plugins": plugins,
+        "initResources": {"requests": {"cpu": "20m", "memory": "32Mi"}, "limits": {"memory": "128Mi"}},
         "proxy": {**proxy, "resources": {"limits": {"memory": "128Mi"}}},
     }
     deployment, pod, volumes = render(values)
@@ -91,6 +92,7 @@ def migration():
     overlay = mounts[plugin_dir]
     assert overlay["readOnly"] and overlay["subPath"] == "plugins" and volumes[overlay["name"]]["emptyDir"] == {}
     setup, *installers = pod["initContainers"]
+    assert all(c["resources"] == values["initResources"] for c in pod["initContainers"])
     assert setup["image"] == roam["image"] and not {"env", "envFrom"}.intersection(setup)
     assert setup["command"] == ["mkdir", "-p", "-m", "0700"]
     expected_args = ["/layout/plugins"]

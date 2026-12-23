@@ -11,6 +11,7 @@ storage:
   existingClaim: ""
   storageClassName: ""
 resources: {}
+initResources: {}
 plugins: []
 proxy:
   enabled: false

@@ -55,6 +55,7 @@
       "properties": {"existingClaim": {"$ref": "#/definitions/optionalName"}}
     },
     "resources": {"type": "object"},
+    "initResources": {"type": "object"},
     "plugins": {
       "type": "array",
       "items": {
