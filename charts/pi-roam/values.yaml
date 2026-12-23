@@ -1,3 +1,7 @@
+deploymentName: ""
+selectorLabels: {}
+podLabels: {}
+extraEnv: []
 image:
   repository: ghcr.io/reta-ygs/pi-roam-deploy
   tag: ""
@@ -7,3 +11,11 @@ storage:
   existingClaim: ""
   storageClassName: ""
 resources: {}
+plugins: []
+proxy:
+  enabled: false
+  image: ""
+  configMapName: ""
+  port: 8081
+  portName: access
+  resources: {}

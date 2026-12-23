@@ -1,0 +1,63 @@
+name: Helm chart
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          source "$RUNNER_TEMP/venv/bin/activate"
+          python3 -m pip install -r tests/requirements.txt
+          helm lint --strict charts/pi-roam
+          helm package charts/pi-roam
+          python3 tests/chart.py pi-roam-*.tgz
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'reta-ygs/pi-roam-deploy'
+    needs: test
+    concurrency: publish-pi-roam-chart
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: helm package charts/pi-roam --destination "$RUNNER_TEMP"
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: reta-ygs/charts/pi-roam
+        shell: bash
+        run: |
+          archives=("$RUNNER_TEMP"/pi-roam-*.tgz)
+          [[ ${#archives[@]} == 1 && -f ${archives[0]} ]]
+          archive=${archives[0]}
+          version=${archive##*/pi-roam-}
+          version=${version%.tgz}
+          token=$(curl -fsS -u "$GITHUB_ACTOR:$GH_TOKEN" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:$REPOSITORY:pull,push" | jq -er .token)
+          echo "::add-mask::$token"
+          status=$(curl -sSI -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $token" -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+            "https://ghcr.io/v2/$REPOSITORY/manifests/$version")
+          case "$status" in
+            200) echo "Chart $version already exists" ;;
+            404)
+              echo "$GH_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+              helm push "$archive" "oci://ghcr.io/${REPOSITORY%/*}"
+              ;;
+            *) echo "Unexpected manifest status: $status" >&2; exit 1 ;;
+          esac
