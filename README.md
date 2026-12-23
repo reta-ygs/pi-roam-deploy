@@ -6,9 +6,12 @@ volume, execution environment and access boundary per trust domain.
 
 ## Kubernetes
 
-Use a published main-branch commit, Helm and a default StorageClass.
-GHCR creates packages as private even for public repositories. Before the first
-installation, the package owner must [set its visibility to public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account).
+See the [chart guide](charts/pi-roam/README.md) for the versioned OCI dependency,
+existing Deployment and PVC migration checks, and opt-in plugins and proxy.
+
+For a fresh installation, use a published main-branch commit, Helm and a default
+StorageClass. GHCR creates packages as private even for public repositories.
+For anonymous pulls, the owner must [set each package's visibility to public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account).
 Check anonymous access from a machine without registry credentials.
 From the repository root:
 
@@ -28,8 +31,8 @@ kubectl -n demo exec deploy/demo-roam -- sh -ec 'pi-roam status >/dev/null && pi
 ```
 
 Open the link on the same computer. Never paste the link into logs or tickets.
-Treat pod exec and port-forward permissions as sensitive. There is no Service,
-Ingress, SSO plugin or built-in external proxy. The listener is on pod loopback;
+Treat pod exec and port-forward permissions as sensitive. The chart creates no
+Service or Ingress and enables no plugins or proxy by default. Roam listens on pod loopback;
 publishing a Docker port alone will not expose it. Do not share the pod's
 network namespace with untrusted containers. Restrict egress and set resources
 according to your environment. This minimal runtime does not include Git or an
@@ -54,8 +57,18 @@ test restoring to an isolated volume with the same image before upgrading.
 
 ## Build and test
 
-Use a clean checkout with Python 3.12+, curl, Bash and Docker BuildKit on a
-supported Linux host. The output directory must not already exist.
+Test the chart without Docker, a cluster or registry credentials. With Helm
+and Python 3.12+ in an isolated environment, run:
+
+```sh
+python3 -m pip install -r tests/requirements.txt
+helm lint --strict charts/pi-roam
+helm package charts/pi-roam
+python3 tests/chart.py pi-roam-0.2.0.tgz
+```
+
+For the image, use a clean checkout with Python 3.12+, curl, Bash and Docker
+BuildKit on a supported Linux host. The output directory must not already exist.
 
 ```sh
 python3 prepare.py dist

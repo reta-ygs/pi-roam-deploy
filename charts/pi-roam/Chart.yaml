@@ -2,5 +2,8 @@ apiVersion: v2
 name: pi-roam
 description: Unofficial single-instance deployment of Pi Roam with loopback access
 type: application
-version: 0.1.0
+version: 0.2.0
+annotations:
+  org.opencontainers.image.source: https://github.com/reta-ygs/pi-roam-deploy
+  org.opencontainers.image.licenses: MIT
 appVersion: "202612211633"

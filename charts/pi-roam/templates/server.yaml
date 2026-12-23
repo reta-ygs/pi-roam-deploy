@@ -1,10 +1,32 @@
-{{- $name := printf "%s-roam" .Release.Name }}
-{{- $claim := default (printf "%s-home" $name) .Values.storage.existingClaim }}
+{{- $name := default (printf "%s-roam" .Release.Name) .Values.deploymentName }}
+{{- $claim := default (printf "%s-roam-home" .Release.Name) .Values.storage.existingClaim }}
+{{- $selector := default (dict "app.kubernetes.io/name" "pi-roam" "app.kubernetes.io/instance" .Release.Name) .Values.selectorLabels }}
+{{- range $key, $value := .Values.podLabels }}
+  {{- if and (hasKey $selector $key) (ne (get $selector $key) $value) }}
+    {{- fail (printf "podLabels conflicts with selectorLabels for %s" $key) }}
+  {{- end }}
+{{- end }}
+{{- $envNames := dict }}
+{{- range .Values.extraEnv }}
+  {{- if or (hasKey $envNames .name) (has .name (list "HOME" "XDG_CONFIG_HOME" "PI_ROAM_PI_DIRS")) }}
+    {{- fail (printf "duplicate or reserved extraEnv name: %s" .name) }}
+  {{- end }}
+  {{- $_ := set $envNames .name true }}
+{{- end }}
+{{- $pluginNames := dict }}
+{{- range .Values.plugins }}
+  {{- if or (not (regexMatch "^[a-z0-9]+([.-][a-z0-9]+)*$" .name)) (hasKey $pluginNames .name) }}
+    {{- fail "plugins must have unique, dot-separated kebab-case names" }}
+  {{- end }}
+  {{- $_ := set $pluginNames .name true }}
+{{- end }}
+{{- $plugins := "/home/roam/.config/pi/server/default/plugins" }}
+{{- $proxy := default (dict) .Values.proxy }}
 {{- if not .Values.storage.existingClaim }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ $claim }}
+  name: {{ $claim | quote }}
   annotations:
     helm.sh/resource-policy: keep
 spec:
@@ -20,20 +42,19 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ $name }}
+  name: {{ $name | quote }}
 spec:
   replicas: 1
   strategy:
     type: Recreate
   selector:
-    matchLabels: &labels
-      app.kubernetes.io/name: pi-roam
-      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+    matchLabels: {{ $selector | toJson }}
   template:
     metadata:
-      labels: *labels
+      labels: {{ merge (dict) $selector (default (dict) .Values.podLabels) | toJson }}
     spec:
       automountServiceAccountToken: false
+      enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -42,19 +63,51 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
+      {{- with .Values.plugins }}
+      initContainers:
+        - name: prepare-directories
+          {{- include "pi-roam.image" $ | nindent 10 }}
+          securityContext: {{- include "pi-roam.restricted" $ | nindent 12 }}
+          resources: {{ toJson $.Values.initResources }}
+          command: [mkdir, -p, -m, "0700"]
+          args:
+            {{- if not $.Values.storage.existingClaim }}
+            - {{ $plugins }}
+            {{- end }}
+            - /layout/plugins
+            {{- range $i, $plugin := . }}
+            - {{ printf "/layout/plugins/%s" $plugin.name | quote }}
+            - /outputs/{{ $i }}/plugin
+            {{- end }}
+          volumeMounts:
+            {{- if not $.Values.storage.existingClaim }}
+            - name: home
+              mountPath: /home/roam
+            {{- end }}
+            - name: plugins
+              mountPath: /layout
+            {{- range $i, $_ := . }}
+            - name: plugin-{{ $i }}
+              mountPath: /outputs/{{ $i }}
+            {{- end }}
+        {{- range $i, $plugin := . }}
+        - name: plugin-{{ $i }}
+          image: {{ $plugin.image | quote }}
+          resources: {{ toJson $.Values.initResources }}
+          securityContext: {{- include "pi-roam.restricted" $ | nindent 12 }}
+          volumeMounts:
+            - name: plugin-{{ $i }}
+              mountPath: /out
+              subPath: plugin
+        {{- end }}
+      {{- end }}
       containers:
         - name: roam
-          {{- if .Values.image.digest }}
-          image: {{ printf "%s@%s" .Values.image.repository .Values.image.digest | quote }}
-          {{- else }}
-          image: {{ printf "%s:%s" .Values.image.repository (default .Chart.AppVersion .Values.image.tag) | quote }}
-          imagePullPolicy: Always
+          {{- include "pi-roam.image" . | nindent 10 }}
+          securityContext: {{- include "pi-roam.restricted" . | nindent 12 }}
+          {{- with .Values.extraEnv }}
+          env: {{ toJson . }}
           {{- end }}
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
           resources: {{ toJson .Values.resources }}
           startupProbe:
             exec: &status
@@ -71,10 +124,69 @@ spec:
               mountPath: /home/roam
             - name: tmp
               mountPath: /tmp
+            {{- with .Values.plugins }}
+            - name: plugins
+              mountPath: {{ $plugins }}
+              subPath: plugins
+              readOnly: true
+            {{- range $i, $plugin := . }}
+            - name: plugin-{{ $i }}
+              mountPath: {{ printf "%s/%s" $plugins $plugin.name | quote }}
+              subPath: plugin
+              readOnly: true
+            {{- end }}
+            {{- end }}
+        {{- if $proxy.enabled }}
+        - name: proxy
+          image: {{ required "proxy.image is required when enabled" $proxy.image | quote }}
+          command: [caddy]
+          env:
+            - name: XDG_CONFIG_HOME
+              value: /config
+            - name: XDG_DATA_HOME
+              value: /data
+          args: [run, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+          securityContext: {{- include "pi-roam.restricted" . | nindent 12 }}
+          resources: {{ toJson $proxy.resources }}
+          ports:
+            - name: {{ $proxy.portName | quote }}
+              containerPort: {{ $proxy.port }}
+          readinessProbe:
+            tcpSocket:
+              port: {{ $proxy.portName | quote }}
+          volumeMounts:
+            - name: caddyfile
+              mountPath: /etc/caddy
+              readOnly: true
+            - name: proxy-config
+              mountPath: /config
+            - name: proxy-data
+              mountPath: /data
+        {{- end }}
       volumes:
         - name: home
           persistentVolumeClaim:
-            claimName: {{ $claim }}
+            claimName: {{ $claim | quote }}
         - name: tmp
           emptyDir:
             sizeLimit: 2Gi
+        {{- with .Values.plugins }}
+        - name: plugins
+          emptyDir: {}
+        {{- range $i, $_ := . }}
+        - name: plugin-{{ $i }}
+          emptyDir: {}
+        {{- end }}
+        {{- end }}
+        {{- if $proxy.enabled }}
+        - name: caddyfile
+          configMap:
+            name: {{ required "proxy.configMapName is required when enabled" $proxy.configMapName | quote }}
+            items:
+              - key: Caddyfile
+                path: Caddyfile
+        - name: proxy-config
+          emptyDir: {}
+        - name: proxy-data
+          emptyDir: {}
+        {{- end }}
