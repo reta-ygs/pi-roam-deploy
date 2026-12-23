@@ -71,12 +71,19 @@ spec:
           resources: {{ toJson $.Values.initResources }}
           command: [mkdir, -p, -m, "0700"]
           args:
+            {{- if not $.Values.storage.existingClaim }}
+            - {{ $plugins }}
+            {{- end }}
             - /layout/plugins
             {{- range $i, $plugin := . }}
             - {{ printf "/layout/plugins/%s" $plugin.name | quote }}
             - /outputs/{{ $i }}/plugin
             {{- end }}
           volumeMounts:
+            {{- if not $.Values.storage.existingClaim }}
+            - name: home
+              mountPath: /home/roam
+            {{- end }}
             - name: plugins
               mountPath: /layout
             {{- range $i, $_ := . }}

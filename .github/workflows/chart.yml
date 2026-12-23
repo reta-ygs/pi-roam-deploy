@@ -9,24 +9,28 @@ permissions:
 
 jobs:
   test:
+    outputs:
+      version: ${{ steps.package.outputs.version }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - run: |
+      - id: package
+        run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           source "$RUNNER_TEMP/venv/bin/activate"
           python3 -m pip install -r tests/requirements.txt
           helm lint --strict charts/pi-roam
           helm package charts/pi-roam
           python3 tests/chart.py pi-roam-*.tgz
+          python3 -c 'import yaml; print("version=" + yaml.safe_load(open("charts/pi-roam/Chart.yaml"))["version"])' >> "$GITHUB_OUTPUT"
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'reta-ygs/pi-roam-deploy'
     needs: test
-    concurrency: publish-pi-roam-chart
+    concurrency: publish-pi-roam-chart-${{ needs.test.outputs.version }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     permissions:

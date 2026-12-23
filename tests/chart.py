@@ -131,6 +131,11 @@ def migration():
 def independent_options():
     _, pod, _ = render({"plugins": plugins})
     assert len(pod["initContainers"]) == 3 and len(pod["containers"]) == 1
+    setup, *installers = pod["initContainers"]
+    assert setup["image"] == pod["containers"][0]["image"]
+    assert plugin_dir in setup["args"]
+    assert {"name": "home", "mountPath": "/home/roam"} in setup["volumeMounts"]
+    assert all(m["name"] != "home" for init in installers for m in init["volumeMounts"])
     _, pod, _ = render({"proxy": {**proxy, "portName": "web", "port": 8082}})
     assert "initContainers" not in pod and len(pod["containers"][0]["volumeMounts"]) == 2
     assert pod["containers"][1]["ports"] == [{"name": "web", "containerPort": 8082}]

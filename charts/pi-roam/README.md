@@ -75,8 +75,10 @@ A nonempty `plugins` list masks **all** entries at
 `/home/roam/.config/pi/server/default/plugins`, including dangling links and
 plugins not listed here. Ensure the directory and its ancestors are real
 directories, not symlinks, and the instance configuration directory is writable
-by UID 1000. Prepare these directories before first use on a fresh volume.
-No installer mounts the home, edits links or copies files into the PVC.
+by UID 1000. For `storage.existingClaim`, prepare those directories before use;
+no init container mounts that claim. For a chart-managed home only, the trusted
+Roam image creates the directory hierarchy as UID 1000 before the first plugin
+mount. Plugin installers never mount the home, edit its links or copy files into it.
 The overlay does not hide sibling configuration, persistent data or the shared
 `~/.config/pi/plugins` directory. Returning to `plugins: []` reveals the old
 entries again, including any broken links.
