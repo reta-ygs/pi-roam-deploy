@@ -132,6 +132,7 @@ listener and restrict network access **before** enabling it: a pod IP can be
 reachable even without a Service. Roll the pod when changing the ConfigMap.
 
 The proxy runs as UID/GID 1000 with a read-only root, its own ephemeral
-`/config` and `/data`, and read-only `/etc/caddy/Caddyfile`. It shares the
+`/config` and `/data` as `XDG_CONFIG_HOME` and `XDG_DATA_HOME`, and a read-only
+`/etc/caddy/Caddyfile`. It shares the
 pod network, not Roam's home, temporary directory or environment. Use a
 trusted proxy image and configuration and never put credentials in a ConfigMap.

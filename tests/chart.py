@@ -66,6 +66,8 @@ def defaults():
     assert roam["volumeMounts"] == [{"name": "home", "mountPath": "/home/roam"}, {"name": "tmp", "mountPath": "/tmp"}]
     version = yaml.safe_load(Path("charts/pi-roam/Chart.yaml").read_text())["appVersion"]
     assert roam["image"].endswith(":" + version)
+    reused, _, _ = render(dict.fromkeys(("deploymentName", "selectorLabels", "podLabels", "extraEnv", "plugins", "initResources", "proxy")))
+    assert reused == deployment
 
 
 def migration():
@@ -114,7 +116,8 @@ def migration():
     assert sidecar["image"] == proxy["image"] and sidecar["resources"] == values["proxy"]["resources"]
     assert sidecar["ports"] == [{"name": "access", "containerPort": 8081}]
     assert sidecar["readinessProbe"] == {"tcpSocket": {"port": "access"}}
-    assert not {"env", "envFrom"}.intersection(sidecar)
+    assert "envFrom" not in sidecar
+    assert sidecar["env"] == [{"name": "XDG_CONFIG_HOME", "value": "/config"}, {"name": "XDG_DATA_HOME", "value": "/data"}]
     assert "/etc/caddy/Caddyfile" in sidecar["args"]
     config, *scratch = sidecar["volumeMounts"]
     assert config["mountPath"] == "/etc/caddy" and config["readOnly"]
