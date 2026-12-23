@@ -1,0 +1,17 @@
+{
+  "pi": {
+    "LICENSE": "4780a6e9d4b2213784027092b8f305d49059728495fab1ddb93f3c6fb8b283c7",
+    "packages/env/THIRD_PARTY_NOTICES.md": "de1919bf82c64f44adfcff86343d9ae9fc60e60ac28d9c56429a482d825a1075",
+    "packages/env/daemon/Cargo.lock": "93226524ba37700864de86be927e85845d0f63c6289098887293d18289cd7294"
+  },
+  "npm": {
+    "standardwebhooks": [
+      "standard-webhooks/standard-webhooks/0b7180a233eee5cc91dfaed6bef7d87379fe5ddc/libraries/javascript/LICENSE",
+      "7fc0e108ffa3c85ff70f06077588445b16a564da88aa4f4905dc3b3636a75536"
+    ],
+    "proxy-agents": [
+      "TooTallNate/proxy-agents/890a2080267b35f5accfa3ee0edd165f158a3c4d/packages/proxy-agent/LICENSE",
+      "8d8c55319c7729d57be811c747452636688d54f19701ee0752b6b15ad3771d9a"
+    ]
+  }
+}

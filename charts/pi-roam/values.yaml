@@ -1,0 +1,8 @@
+image:
+  repository: ghcr.io/reta-ygs/pi-roam-deploy
+  digest: ""
+storage:
+  size: 10Gi
+  existingClaim: ""
+  storageClassName: ""
+resources: {}
